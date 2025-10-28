@@ -105,6 +105,10 @@
           "type": "string",
           "description": "Email address of the user.",
           "format": "email"
+        },
+        "balance": {
+            "type": "number",
+            "description": "The user's total available balance."
         }
       },
       "required": [
@@ -163,7 +167,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile information. The 'userId' parameter is the unique identifier for the user.",
+          "description": "Stores user profile information, including their wallet balance. The 'userId' parameter is the unique identifier for the user.",
           "params": [
             {
               "name": "userId",
@@ -236,3 +240,5 @@
     "reasoning": "The Firestore data structure is designed to securely store user expenses, IOUs, and contact information, ensuring data isolation and easy management. User-owned data (Expenses, Contacts, and IOUs) are stored within collections under the `/users/{userId}` path, ensuring that only the authenticated user can access their own data. This approach simplifies security rules, enabling straightforward authorization based on the `request.auth.uid`. This design achieves Authorization Independence because access control is inherently tied to the path and the authenticated user, avoiding the need for complex `get()` calls in security rules. The chosen structure efficiently supports the required QAPs. By segregating data into user-specific subcollections (e.g., `/users/{userId}/expenses`), it naturally enables secure `list` operations. Each user can only list expenses under their own user ID, preventing unauthorized access to other users' expenses. The use of path-based ownership eliminates the need for filtering based on data content, further simplifying security rules and optimizing query performance."
   }
 }
+
+    

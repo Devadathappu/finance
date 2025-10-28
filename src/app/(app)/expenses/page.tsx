@@ -40,8 +40,8 @@ import { Download, PlusCircle, Trash2 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { expenseCategories } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, query, serverTimestamp, doc } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, serverTimestamp, doc, runTransaction } from 'firebase/firestore';
 import type { Expense } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -63,7 +63,7 @@ export default function ExpensesPage() {
     });
   };
   
-  const handleAddExpense = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleAddExpense = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!firestore || !user) return;
 
@@ -82,32 +82,68 @@ export default function ExpensesPage() {
     }
     
     const expensesCollection = collection(firestore, `/users/${user.uid}/expenses`);
+    const userProfileDocRef = doc(firestore, `/users/${user.uid}`);
 
-    addDocumentNonBlocking(expensesCollection, {
-      description,
-      amount,
-      category,
-      date: serverTimestamp(),
-      userId: user.uid,
-    });
+    try {
+        await runTransaction(firestore, async (transaction) => {
+            const userProfileDoc = await transaction.get(userProfileDocRef);
+            const currentBalance = userProfileDoc.data()?.balance ?? 0;
+            const newBalance = currentBalance - amount;
 
-    toast({
-      title: 'Expense Added',
-      description: 'Your new expense has been logged.',
-    });
+            transaction.update(userProfileDocRef, { balance: newBalance });
+            
+            const newExpenseRef = doc(expensesCollection);
+            transaction.set(newExpenseRef, {
+                description,
+                amount,
+                category,
+                date: serverTimestamp(),
+                userId: user.uid,
+            });
+        });
+
+        toast({
+            title: 'Expense Added',
+            description: 'Your new expense has been logged and balance updated.',
+        });
+    } catch (e) {
+        console.error("Transaction failed: ", e);
+        toast({
+            title: 'Error',
+            description: 'Failed to add expense.',
+            variant: 'destructive'
+        });
+    }
     
     // This is a bit of a hack to close the dialog
     document.getElementById('close-dialog')?.click();
     event.currentTarget.reset();
   };
 
-  const handleDeleteExpense = (expenseId: string) => {
+  const handleDeleteExpense = (expense: Expense) => {
     if (!firestore || !user) return;
-    const expenseDocRef = doc(firestore, `/users/${user.uid}/expenses`, expenseId);
-    deleteDocumentNonBlocking(expenseDocRef);
-    toast({
-      title: 'Expense Deleted',
-      description: 'The expense has been removed.',
+    const expenseDocRef = doc(firestore, `/users/${user.uid}/expenses`, expense.id);
+    const userProfileDocRef = doc(firestore, `/users/${user.uid}`);
+    
+    runTransaction(firestore, async (transaction) => {
+        const userProfileDoc = await transaction.get(userProfileDocRef);
+        const currentBalance = userProfileDoc.data()?.balance ?? 0;
+        const newBalance = currentBalance + expense.amount;
+
+        transaction.update(userProfileDocRef, { balance: newBalance });
+        transaction.delete(expenseDocRef);
+    }).then(() => {
+        toast({
+          title: 'Expense Deleted',
+          description: 'The expense has been removed and your balance restored.',
+        });
+    }).catch((e) => {
+        console.error("Transaction failed: ", e);
+        toast({
+            title: 'Error',
+            description: 'Failed to delete expense.',
+            variant: 'destructive'
+        });
     });
   };
 
@@ -219,7 +255,7 @@ export default function ExpensesPage() {
                     <TableCell>{new Date(expense.date.seconds * 1000).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right">₹{expense.amount.toFixed(2)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(expense.id)}>
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(expense)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -233,3 +269,5 @@ export default function ExpensesPage() {
     </>
   );
 }
+
+    

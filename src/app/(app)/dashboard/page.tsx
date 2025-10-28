@@ -6,12 +6,14 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card"
 import {
   DollarSign,
   CreditCard,
   Users,
   Activity,
+  Wallet,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -21,12 +23,28 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from "@/components/ui/chart"
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query } from "firebase/firestore";
-import type { Expense, Iou } from "@/lib/data";
+import { useCollection, useDoc, useFirebase, useMemoFirebase, updateDocumentNonBlocking } from "@/firebase";
+import { collection, query, doc } from "firebase/firestore";
+import type { Expense, Iou, UserProfile } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
+import React from "react";
+
 
 const chartConfig = {
   amount: {
@@ -37,6 +55,12 @@ const chartConfig = {
 
 export default function DashboardPage() {
   const { firestore, user } = useFirebase();
+  const { toast } = useToast();
+
+  const userProfileDoc = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, `/users/${user.uid}`);
+  }, [firestore, user]);
 
   const expensesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -48,6 +72,7 @@ export default function DashboardPage() {
     return query(collection(firestore, `/users/${user.uid}/ious`));
   }, [firestore, user]);
 
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc<UserProfile>(userProfileDoc);
   const { data: expenses, isLoading: isLoadingExpenses } = useCollection<Expense>(expensesQuery);
   const { data: ious, isLoading: isLoadingIous } = useCollection<Iou>(iousQuery);
 
@@ -68,12 +93,78 @@ export default function DashboardPage() {
 
   const recentTransactions = expenses?.slice(0, 5) ?? [];
 
+  const handleUpdateBalance = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!userProfileDoc) return;
+
+    const formData = new FormData(event.currentTarget);
+    const newBalance = parseFloat(formData.get('balance') as string);
+
+    if (isNaN(newBalance)) {
+      toast({
+        title: 'Error',
+        description: 'Please enter a valid number for the balance.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    updateDocumentNonBlocking(userProfileDoc, { balance: newBalance });
+
+    toast({
+      title: 'Balance Updated',
+      description: 'Your wallet balance has been successfully updated.',
+    });
+    document.getElementById('close-balance-dialog')?.click();
+  };
+
+  const currentBalance = userProfile?.balance ?? 0;
+
 
   return (
     <>
       <Header title="Dashboard" breadcrumbs={[{ label: 'Dashboard' }]} />
       <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
         <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">My Wallet</CardTitle>
+              <Wallet className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {isLoadingProfile ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">₹{currentBalance.toFixed(2)}</div>}
+              <p className="text-xs text-muted-foreground">Your current available funds</p>
+            </CardContent>
+            <CardFooter>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">Set Balance</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[425px]">
+                <form onSubmit={handleUpdateBalance}>
+                  <DialogHeader>
+                    <DialogTitle className="font-headline">Update Wallet Balance</DialogTitle>
+                    <DialogDescription>
+                      Set your total available funds.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="balance" className="text-right">
+                        Balance
+                      </Label>
+                      <Input id="balance" name="balance" type="number" placeholder="50000" className="col-span-3" defaultValue={currentBalance || ''} />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <DialogClose id="close-balance-dialog" />
+                    <Button type="submit">Save Balance</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+            </CardFooter>
+          </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">
@@ -114,18 +205,7 @@ export default function DashboardPage() {
               </p>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Net Position</CardTitle>
-              <Activity className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-               {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">₹{(totalLent - totalBorrowed).toFixed(2)}</div>}
-              <p className="text-xs text-muted-foreground">
-                Your current IOU balance
-              </p>
-            </CardContent>
-          </Card>
+          
         </div>
         <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
           <Card className="xl:col-span-2">
@@ -198,3 +278,5 @@ export default function DashboardPage() {
     </>
   )
 }
+
+    

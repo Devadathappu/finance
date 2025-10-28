@@ -23,6 +23,7 @@ const BudgetRecommendationInputSchema = z.object({
     .describe(
       'The user\u0027s desired monthly savings amount. Must be in the same currency as the income.'
     ),
+   balance: z.number().describe('The user\u0027s current total balance.')
 });
 
 export type BudgetRecommendationInput = z.infer<
@@ -66,8 +67,9 @@ const prompt = ai.definePrompt({
   Spending Data: {{{spendingData}}}
   Monthly Income: {{{income}}}
   Savings Goal: {{{savingsGoal}}}
+  Current Balance: {{{balance}}}
 
-  Consider the user\u0027s income, spending habits, and savings goal to identify areas where they can reduce spending and increase savings. Provide specific, actionable recommendations and estimate the potential savings.
+  Consider the user\u0027s income, spending habits, current balance, and savings goal to identify areas where they can reduce spending and increase savings. Provide specific, actionable recommendations and estimate the potential savings. Ensure all currency is in Indian Rupees (₹).
 
   Format your output as a JSON object with the following keys:
   - summary: A 2-3 sentence summary of your analysis and key recommendations.
@@ -87,3 +89,5 @@ const budgetRecommendationFlow = ai.defineFlow(
     return output!;
   }
 );
+
+    

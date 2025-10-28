@@ -37,3 +37,12 @@ export type Contact = {
   email?: string;
   phoneNumber?: string;
 }
+
+export type UserProfile = {
+    id: string;
+    name: string;
+    email: string;
+    balance: number;
+}
+
+    

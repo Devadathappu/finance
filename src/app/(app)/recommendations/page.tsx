@@ -10,9 +10,9 @@ import { getRecommendationsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Lightbulb, Target, TrendingUp } from 'lucide-react';
 import { BudgetRecommendationOutput } from '@/ai/flows/budget-recommendation-engine';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import { Expense } from '@/lib/data';
+import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, doc } from 'firebase/firestore';
+import { Expense, UserProfile } from '@/lib/data';
 
 export default function RecommendationsPage() {
   const [income, setIncome] = useState('50000');
@@ -26,8 +26,14 @@ export default function RecommendationsPage() {
     if (!firestore || !user) return null;
     return query(collection(firestore, `/users/${user.uid}/expenses`));
   }, [firestore, user]);
+  
+  const userProfileDoc = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, `/users/${user.uid}`);
+  }, [firestore, user]);
 
   const { data: expenses } = useCollection<Expense>(expensesQuery);
+  const { data: userProfile } = useDoc<UserProfile>(userProfileDoc);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -59,6 +65,7 @@ export default function RecommendationsPage() {
         income: parsedIncome,
         savingsGoal: parsedSavingsGoal,
         spendingData: JSON.stringify(expenses),
+        balance: userProfile?.balance ?? 0,
       });
 
       if (response.success && response.data) {
@@ -85,7 +92,7 @@ export default function RecommendationsPage() {
             <CardHeader>
               <CardTitle className="font-headline">Budget Recommendation Engine</CardTitle>
               <CardDescription>
-                Enter your financial details to get AI-powered advice on how to meet your savings goals. Your expense data is used automatically.
+                Enter your financial details to get AI-powered advice on how to meet your savings goals. Your expense and balance data is used automatically.
               </CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit}>
@@ -182,3 +189,5 @@ export default function RecommendationsPage() {
     </>
   );
 }
+
+    

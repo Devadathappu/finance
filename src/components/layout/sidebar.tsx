@@ -73,7 +73,7 @@ export function AppSidebar() {
             <SidebarMenuItem key={item.href}>
               <Link href={item.href} passHref>
                 <SidebarMenuButton
-                  isActive={pathname === item.href}
+                  isActive={pathname.startsWith(item.href)}
                   className="w-full"
                   tooltip={item.label}
                 >
@@ -88,13 +88,21 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
-              <Settings className="h-5 w-5" />
-              <span>Settings</span>
-            </SidebarMenuButton>
+            <Link href="/settings" passHref>
+                <SidebarMenuButton
+                    isActive={pathname.startsWith('/settings')}
+                    className="w-full"
+                    tooltip="Settings"
+                >
+                    <Settings className="h-5 w-5" />
+                    <span>Settings</span>
+                </SidebarMenuButton>
+            </Link>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
 }
+
+    
