@@ -2,7 +2,7 @@
 
 import { getBudgetRecommendations, BudgetRecommendationInput } from "@/ai/flows/budget-recommendation-engine";
 import { intelligentBillSplitter, IntelligentBillSplitterInput } from "@/ai/flows/intelligent-bill-splitter";
-import { collectionGroup, getDocs, writeBatch, type Firestore } from "firebase/firestore";
+import { collection, collectionGroup, doc, getDocs, writeBatch, type Firestore } from "firebase/firestore";
 
 
 export async function getRecommendationsAction(input: BudgetRecommendationInput) {
@@ -30,25 +30,23 @@ export async function resetAllDataAction(db: Firestore, userId: string) {
         const batch = writeBatch(db);
 
         // Queries for all subcollections
-        const expensesQuery = collectionGroup(db, 'expenses');
-        const iousQuery = collectionGroup(db, 'ious');
+        const expensesQuery = collection(db, `users/${userId}/expenses`);
+        const iousQuery = collection(db, `users/${userId}/ious`);
         
         // Helper to delete docs in a collection owned by the user
-        const deleteCollection = async (query: any, collectionName: string) => {
+        const deleteCollection = async (query: any) => {
             const snapshot = await getDocs(query);
             snapshot.docs.forEach((doc) => {
-                if (doc.ref.path.startsWith(`users/${userId}/`)) {
-                     batch.delete(doc.ref);
-                }
+                batch.delete(doc.ref);
             });
         };
 
         // Delete all data in subcollections
-        await deleteCollection(expensesQuery, 'expenses');
-        await deleteCollection(iousQuery, 'ious');
+        await deleteCollection(expensesQuery);
+        await deleteCollection(iousQuery);
 
         // Reset the user's balance
-        const userDocRef = db.collection('users').doc(userId);
+        const userDocRef = doc(db, 'users', userId);
         batch.update(userDocRef, { balance: 0 });
 
         await batch.commit();
@@ -59,5 +57,3 @@ export async function resetAllDataAction(db: Firestore, userId: string) {
         return { success: false, error: "Failed to reset data." };
     }
 }
-
-    

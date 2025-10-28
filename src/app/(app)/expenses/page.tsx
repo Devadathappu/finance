@@ -40,8 +40,8 @@ import { Download, PlusCircle, Trash2 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { expenseCategories } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, query, serverTimestamp, doc, runTransaction } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, query, serverTimestamp, doc, runTransaction, getDoc } from 'firebase/firestore';
 import type { Expense } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -83,17 +83,23 @@ export default function ExpensesPage() {
     
     const expensesCollection = collection(firestore, `/users/${user.uid}/expenses`);
     const userProfileDocRef = doc(firestore, `/users/${user.uid}`);
+    const newExpenseRef = doc(expensesCollection);
 
     try {
         await runTransaction(firestore, async (transaction) => {
             const userProfileDoc = await transaction.get(userProfileDocRef);
-            const currentBalance = userProfileDoc.data()?.balance ?? 0;
+            let currentBalance = userProfileDoc.exists() ? userProfileDoc.data().balance : 0;
+            
             const newBalance = currentBalance - amount;
 
-            transaction.update(userProfileDocRef, { balance: newBalance });
+            if (userProfileDoc.exists()) {
+                transaction.update(userProfileDocRef, { balance: newBalance });
+            } else {
+                transaction.set(userProfileDocRef, { balance: newBalance, email: user.email, name: user.displayName || 'Anonymous' });
+            }
             
-            const newExpenseRef = doc(expensesCollection);
             transaction.set(newExpenseRef, {
+                id: newExpenseRef.id,
                 description,
                 amount,
                 category,
@@ -115,7 +121,6 @@ export default function ExpensesPage() {
         });
     }
     
-    // This is a bit of a hack to close the dialog
     document.getElementById('close-dialog')?.click();
     event.currentTarget.reset();
   };
@@ -127,7 +132,11 @@ export default function ExpensesPage() {
     
     runTransaction(firestore, async (transaction) => {
         const userProfileDoc = await transaction.get(userProfileDocRef);
-        const currentBalance = userProfileDoc.data()?.balance ?? 0;
+        if (!userProfileDoc.exists()) {
+            throw "User profile does not exist!";
+        }
+        
+        const currentBalance = userProfileDoc.data().balance ?? 0;
         const newBalance = currentBalance + expense.amount;
 
         transaction.update(userProfileDocRef, { balance: newBalance });
@@ -189,7 +198,7 @@ export default function ExpensesPage() {
                       <Label htmlFor="amount" className="text-right">
                         Amount
                       </Label>
-                      <Input id="amount" name="amount" type="number" placeholder="25.50" className="col-span-3" />
+                      <Input id="amount" name="amount" type="number" step="0.01" placeholder="25.50" className="col-span-3" />
                     </div>
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label htmlFor="category" className="text-right">
@@ -252,7 +261,7 @@ export default function ExpensesPage() {
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{expense.description}</TableCell>
                     <TableCell>{expense.category}</TableCell>
-                    <TableCell>{new Date(expense.date.seconds * 1000).toLocaleDateString()}</TableCell>
+                    <TableCell>{expense.date?.seconds ? new Date(expense.date.seconds * 1000).toLocaleDateString() : 'Just now'}</TableCell>
                     <TableCell className="text-right">₹{expense.amount.toFixed(2)}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(expense)}>
@@ -269,5 +278,3 @@ export default function ExpensesPage() {
     </>
   );
 }
-
-    

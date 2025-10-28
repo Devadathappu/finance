@@ -39,7 +39,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useCollection, useDoc, useFirebase, useMemoFirebase, updateDocumentNonBlocking } from "@/firebase";
+import { useCollection, useDoc, useFirebase, useMemoFirebase, setDocumentNonBlocking } from "@/firebase";
 import { collection, query, doc } from "firebase/firestore";
 import type { Expense, Iou, UserProfile } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -109,7 +109,11 @@ export default function DashboardPage() {
       return;
     }
 
-    updateDocumentNonBlocking(userProfileDoc, { balance: newBalance });
+    setDocumentNonBlocking(userProfileDoc, { 
+      balance: newBalance,
+      email: user?.email,
+      name: user?.displayName || 'Anonymous',
+    }, { merge: true });
 
     toast({
       title: 'Balance Updated',
@@ -278,5 +282,3 @@ export default function DashboardPage() {
     </>
   )
 }
-
-    
