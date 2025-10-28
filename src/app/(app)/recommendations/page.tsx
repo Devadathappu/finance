@@ -15,8 +15,8 @@ import { collection, query } from 'firebase/firestore';
 import { Expense } from '@/lib/data';
 
 export default function RecommendationsPage() {
-  const [income, setIncome] = useState('5000');
-  const [savingsGoal, setSavingsGoal] = useState('1000');
+  const [income, setIncome] = useState('50000');
+  const [savingsGoal, setSavingsGoal] = useState('10000');
   const [result, setResult] = useState<BudgetRecommendationOutput | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();

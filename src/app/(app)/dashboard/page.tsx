@@ -187,7 +187,7 @@ export default function DashboardPage() {
                         {tx.category}
                       </p>
                     </div>
-                    <div className="ml-auto font-medium">+₹{tx.amount.toFixed(2)}</div>
+                    <div className="ml-auto font-medium">₹{tx.amount.toFixed(2)}</div>
                   </div>
                 )
               })}
