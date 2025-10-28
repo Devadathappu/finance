@@ -23,6 +23,7 @@ import {
   ChartConfig,
 } from "@/components/ui/chart"
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0)
 const totalLent = ious
@@ -141,21 +142,24 @@ export default function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-8">
-              {recentTransactions.map((tx) => (
-                <div key={tx.email} className="flex items-center gap-4">
-                  <Avatar className="hidden h-9 w-9 sm:flex">
-                    <AvatarImage data-ai-hint="person portrait" src={`https://picsum.photos/seed/${tx.avatar}/40/40`} alt="Avatar" />
-                    <AvatarFallback>{tx.name.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                  <div className="grid gap-1">
-                    <p className="text-sm font-medium leading-none">{tx.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {tx.description}
-                    </p>
+              {recentTransactions.map((tx) => {
+                const placeholderImage = PlaceHolderImages.find(p => p.id === tx.avatar);
+                return (
+                  <div key={tx.email} className="flex items-center gap-4">
+                    <Avatar className="hidden h-9 w-9 sm:flex">
+                      <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${tx.avatar}/40/40`} alt="Avatar" />
+                      <AvatarFallback>{tx.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="grid gap-1">
+                      <p className="text-sm font-medium leading-none">{tx.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {tx.description}
+                      </p>
+                    </div>
+                    <div className="ml-auto font-medium">+${tx.amount.toFixed(2)}</div>
                   </div>
-                  <div className="ml-auto font-medium">+${tx.amount.toFixed(2)}</div>
-                </div>
-              ))}
+                )
+              })}
             </CardContent>
           </Card>
         </div>
