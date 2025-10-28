@@ -15,15 +15,14 @@ const BudgetRecommendationInputSchema = z.object({
   spendingData: z
     .string()
     .describe(
-      'A JSON string containing the user\u0027s spending data. Include expense categories and amounts.'
+      'A JSON string of the user\'s expense records. Each record includes categories, amounts, and dates.'
     ),
-  income: z.number().describe('The user\u0027s monthly income.'),
-  savingsGoal: z
-    .number()
+  iouData: z
+    .string()
     .describe(
-      'The user\u0027s desired monthly savings amount. Must be in the same currency as the income.'
+      'A JSON string of the user\'s IOU records (money lent and borrowed). Includes amounts, types, and statuses.'
     ),
-   balance: z.number().describe('The user\u0027s current total balance.')
+  balance: z.number().describe('The user\'s current total wallet balance.')
 });
 
 export type BudgetRecommendationInput = z.infer<
@@ -39,7 +38,7 @@ const BudgetRecommendationOutputSchema = z.object({
   recommendations: z
     .array(z.string())
     .describe(
-      'A list of specific, actionable recommendations for adjusting the budget to meet the savings goal.'
+      'A list of specific, actionable recommendations for adjusting the budget and managing finances.'
     ),
   savingsPotential: z
     .number()
@@ -62,18 +61,17 @@ const prompt = ai.definePrompt({
   name: 'budgetRecommendationPrompt',
   input: {schema: BudgetRecommendationInputSchema},
   output: {schema: BudgetRecommendationOutputSchema},
-  prompt: `You are a personal finance advisor. Analyze the user\u0027s spending data and provide personalized recommendations to help them meet their savings goal.
+  prompt: `You are a personal finance advisor. Analyze the user's financial data to provide personalized recommendations for improving their financial health.
 
   Spending Data: {{{spendingData}}}
-  Monthly Income: {{{income}}}
-  Savings Goal: {{{savingsGoal}}}
+  IOU Data (Lent/Borrowed): {{{iouData}}}
   Current Balance: {{{balance}}}
 
-  Consider the user\u0027s income, spending habits, current balance, and savings goal to identify areas where they can reduce spending and increase savings. Provide specific, actionable recommendations and estimate the potential savings. Ensure all currency is in Indian Rupees (₹).
+  Analyze the user's spending habits, their IOU situation (money they are owed and money they owe), and their current balance. Identify areas for potential savings, suggest strategies for managing their IOUs, and provide actionable recommendations. Estimate the potential monthly savings in Indian Rupees (₹).
 
   Format your output as a JSON object with the following keys:
   - summary: A 2-3 sentence summary of your analysis and key recommendations.
-  - recommendations: A list of specific, actionable recommendations for adjusting the budget to meet the savings goal. 
+  - recommendations: A list of specific, actionable recommendations. Include advice on spending cuts and managing IOUs.
   - savingsPotential: The estimated amount the user could save per month if they follow the recommendations. All currency values in the output must be in Indian Rupees (₹).
   `,
 });

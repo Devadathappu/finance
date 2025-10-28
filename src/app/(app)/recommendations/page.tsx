@@ -4,19 +4,15 @@ import React, { useState, useTransition } from 'react';
 import { Header } from '@/components/layout/header';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { getRecommendationsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Lightbulb, Target, TrendingUp } from 'lucide-react';
 import { BudgetRecommendationOutput } from '@/ai/flows/budget-recommendation-engine';
 import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, doc } from 'firebase/firestore';
-import { Expense, UserProfile } from '@/lib/data';
+import { Expense, Iou, UserProfile } from '@/lib/data';
 
 export default function RecommendationsPage() {
-  const [income, setIncome] = useState('50000');
-  const [savingsGoal, setSavingsGoal] = useState('10000');
   const [result, setResult] = useState<BudgetRecommendationOutput | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
@@ -26,45 +22,38 @@ export default function RecommendationsPage() {
     if (!firestore || !user) return null;
     return query(collection(firestore, `/users/${user.uid}/expenses`));
   }, [firestore, user]);
+
+  const iousQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/ious`));
+  }, [firestore, user]);
   
   const userProfileDoc = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, `/users/${user.uid}`);
   }, [firestore, user]);
 
-  const { data: expenses } = useCollection<Expense>(expensesQuery);
-  const { data: userProfile } = useDoc<UserProfile>(userProfileDoc);
+  const { data: expenses, isLoading: isLoadingExpenses } = useCollection<Expense>(expensesQuery);
+  const { data: ious, isLoading: isLoadingIous } = useCollection<Iou>(iousQuery);
+  const { data: userProfile, isLoading: isLoadingProfile } = useDoc<UserProfile>(userProfileDoc);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setResult(null);
 
     startTransition(async () => {
-      const parsedIncome = parseFloat(income);
-      const parsedSavingsGoal = parseFloat(savingsGoal);
-
-      if (isNaN(parsedIncome) || isNaN(parsedSavingsGoal)) {
-        toast({
-          title: 'Error',
-          description: 'Please enter valid numbers for income and savings goal.',
-          variant: 'destructive',
-        });
-        return;
-      }
-      
       if (!expenses || expenses.length === 0) {
         toast({
-            title: 'Error',
-            description: 'No expense data available to generate recommendations.',
+            title: 'Not Enough Data',
+            description: 'You need some expense data to generate recommendations.',
             variant: 'destructive',
           });
           return;
       }
 
       const response = await getRecommendationsAction({
-        income: parsedIncome,
-        savingsGoal: parsedSavingsGoal,
         spendingData: JSON.stringify(expenses),
+        iouData: JSON.stringify(ious ?? []),
         balance: userProfile?.balance ?? 0,
       });
 
@@ -79,6 +68,8 @@ export default function RecommendationsPage() {
       }
     });
   };
+  
+  const isLoading = isPending || isLoadingExpenses || isLoadingIous || isLoadingProfile;
 
   return (
     <>
@@ -92,36 +83,12 @@ export default function RecommendationsPage() {
             <CardHeader>
               <CardTitle className="font-headline">Budget Recommendation Engine</CardTitle>
               <CardDescription>
-                Enter your financial details to get AI-powered advice on how to meet your savings goals. Your expense and balance data is used automatically.
+                Our AI will analyze your spending habits, IOUs, and current balance to provide personalized advice on how to improve your financial health.
               </CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit}>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="income">Monthly Income (₹)</Label>
-                  <Input
-                    id="income"
-                    type="number"
-                    placeholder="e.g., 50000"
-                    value={income}
-                    onChange={(e) => setIncome(e.target.value)}
-                    disabled={isPending}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="savings-goal">Monthly Savings Goal (₹)</Label>
-                  <Input
-                    id="savings-goal"
-                    type="number"
-                    placeholder="e.g., 10000"
-                    value={savingsGoal}
-                    onChange={(e) => setSavingsGoal(e.target.value)}
-                    disabled={isPending}
-                  />
-                </div>
-              </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isPending || !expenses}>
+                <Button type="submit" disabled={isLoading || (!expenses && !ious)}>
                   {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Get Recommendations
                 </Button>
