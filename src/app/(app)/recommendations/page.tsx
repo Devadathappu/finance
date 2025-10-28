@@ -46,7 +46,7 @@ export default function RecommendationsPage() {
         return;
       }
       
-      if (!expenses) {
+      if (!expenses || expenses.length === 0) {
         toast({
             title: 'Error',
             description: 'No expense data available to generate recommendations.',

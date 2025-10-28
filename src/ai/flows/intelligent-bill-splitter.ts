@@ -39,7 +39,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a highly skilled financial assistant who specializes in splitting bills fairly among friends.
 
 Given the following bill description:
-{{billDescription}}
+{{{billDescription}}}
 
 And the following participants:
 {{#each participants}}- {{this}}\n{{/each}}
@@ -48,7 +48,7 @@ Determine how much each person owes or is owed. The output should be a JSON obje
 
 Also provide a brief summary of how the bill was split and why.
 
-Ensure that the amounts are in US dollars. Please round each number to the nearest cent. Note that the amounts can be negative if someone is owed money.
+Ensure that the amounts are in Indian Rupees (₹). Please round each number to the nearest cent. Note that the amounts can be negative if someone is owed money.
 
 Example Output:
 {
@@ -56,7 +56,7 @@ Example Output:
     "Alice": 15.50,
     "Bob": -15.50
   },
-  "summary": "Alice owes Bob $15.50 because the total bill was $31 and they agreed to split it evenly."
+  "summary": "Alice owes Bob ₹15.50 because the total bill was ₹31 and they agreed to split it evenly."
 }
 
 Your output should be in JSON format:
@@ -82,4 +82,3 @@ const intelligentBillSplitterFlow = ai.defineFlow(
     return output!;
   }
 );
-
