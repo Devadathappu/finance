@@ -12,24 +12,35 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ious } from '@/lib/data';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirebase, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, doc } from 'firebase/firestore';
+import type { Iou } from '@/lib/data';
+import { Skeleton } from '@/components/ui/skeleton';
 
-const IouCard = ({ iou }: { iou: (typeof ious)[0] }) => {
-  const placeholderImage = PlaceHolderImages.find(p => p.id === iou.avatar);
+
+const IouCard = ({ iou }: { iou: Iou }) => {
+  const placeholderImage = PlaceHolderImages.find(p => p.id === iou.contactId);
+  const { firestore, user } = useFirebase();
+
+  const handleMarkAsPaid = () => {
+    if (!firestore || !user) return;
+    const iouDocRef = doc(firestore, `/users/${user.uid}/ious`, iou.id);
+    updateDocumentNonBlocking(iouDocRef, { status: 'paid' });
+  };
   
   return (
     <Card>
       <CardHeader className="flex flex-row items-center gap-4">
         <Avatar>
-          <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${iou.avatar}/40/40`} />
-          <AvatarFallback>{iou.person.charAt(0)}</AvatarFallback>
+          <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${iou.contactId}/40/40`} />
+          <AvatarFallback>{iou.contactName.charAt(0)}</AvatarFallback>
         </Avatar>
         <div>
-          <CardTitle>{iou.person}</CardTitle>
-          <CardDescription>Due by {iou.dueDate}</CardDescription>
+          <CardTitle>{iou.contactName}</CardTitle>
+          <CardDescription>Due by {new Date(iou.dueDate.seconds * 1000).toLocaleDateString()}</CardDescription>
         </div>
       </CardHeader>
       <CardContent>
@@ -41,15 +52,24 @@ const IouCard = ({ iou }: { iou: (typeof ious)[0] }) => {
         <Badge variant={iou.status === 'paid' ? 'secondary' : 'default'} className={cn(iou.status === 'pending' && 'bg-accent text-accent-foreground')}>
           {iou.status}
         </Badge>
-        {iou.status === 'pending' && <Button size="sm">Mark as Paid</Button>}
+        {iou.status === 'pending' && <Button size="sm" onClick={handleMarkAsPaid}>Mark as Paid</Button>}
       </CardFooter>
     </Card>
   );
 }
 
 export default function IouPage() {
-  const lent = ious.filter((iou) => iou.type === 'lent');
-  const borrowed = ious.filter((iou) => iou.type === 'borrowed');
+  const { firestore, user } = useFirebase();
+
+  const iousQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/ious`));
+  }, [firestore, user]);
+
+  const { data: ious, isLoading } = useCollection<Iou>(iousQuery);
+
+  const lent = ious?.filter((iou) => iou.type === 'lent') ?? [];
+  const borrowed = ious?.filter((iou) => iou.type === 'borrowed') ?? [];
 
   return (
     <>
@@ -64,20 +84,32 @@ export default function IouPage() {
             <TabsTrigger value="borrowed">Money Borrowed</TabsTrigger>
           </TabsList>
           <TabsContent value="lent">
+            {isLoading ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
+                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-56" />)}
+              </div>
+            ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
               {lent.map((iou) => (
                 <IouCard key={iou.id} iou={iou} />
               ))}
             </div>
-             {lent.length === 0 && <p className="text-muted-foreground text-center mt-8">You haven't lent money to anyone.</p>}
+            )}
+             {lent.length === 0 && !isLoading && <p className="text-muted-foreground text-center mt-8">You haven't lent money to anyone.</p>}
           </TabsContent>
           <TabsContent value="borrowed">
+            {isLoading ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
+                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-56" />)}
+              </div>
+            ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
               {borrowed.map((iou) => (
                 <IouCard key={iou.id} iou={iou} />
               ))}
             </div>
-            {borrowed.length === 0 && <p className="text-muted-foreground text-center mt-8">You don't owe money to anyone.</p>}
+            )}
+            {borrowed.length === 0 && !isLoading && <p className="text-muted-foreground text-center mt-8">You don't owe money to anyone.</p>}
           </TabsContent>
         </Tabs>
       </main>

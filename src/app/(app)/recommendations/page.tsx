@@ -10,7 +10,9 @@ import { getRecommendationsAction } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Lightbulb, Target, TrendingUp } from 'lucide-react';
 import { BudgetRecommendationOutput } from '@/ai/flows/budget-recommendation-engine';
-import { expenses } from '@/lib/data';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import { Expense } from '@/lib/data';
 
 export default function RecommendationsPage() {
   const [income, setIncome] = useState('5000');
@@ -18,6 +20,14 @@ export default function RecommendationsPage() {
   const [result, setResult] = useState<BudgetRecommendationOutput | null>(null);
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
+  const { firestore, user } = useFirebase();
+
+  const expensesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/expenses`));
+  }, [firestore, user]);
+
+  const { data: expenses } = useCollection<Expense>(expensesQuery);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,6 +44,15 @@ export default function RecommendationsPage() {
           variant: 'destructive',
         });
         return;
+      }
+      
+      if (!expenses) {
+        toast({
+            title: 'Error',
+            description: 'No expense data available to generate recommendations.',
+            variant: 'destructive',
+          });
+          return;
       }
 
       const response = await getRecommendationsAction({
@@ -66,7 +85,7 @@ export default function RecommendationsPage() {
             <CardHeader>
               <CardTitle className="font-headline">Budget Recommendation Engine</CardTitle>
               <CardDescription>
-                Enter your financial details to get AI-powered advice on how to meet your savings goals.
+                Enter your financial details to get AI-powered advice on how to meet your savings goals. Your expense data is used automatically.
               </CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit}>
@@ -89,13 +108,13 @@ export default function RecommendationsPage() {
                     type="number"
                     placeholder="e.g., 1000"
                     value={savingsGoal}
-                    onChange={(e) => setSavingsGoal(e.target.value)}
+                    onChange={(e) => setSavingsGoal(e.target..value)}
                     disabled={isPending}
                   />
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isPending}>
+                <Button type="submit" disabled={isPending || !expenses}>
                   {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Get Recommendations
                 </Button>

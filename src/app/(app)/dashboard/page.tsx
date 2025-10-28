@@ -15,7 +15,6 @@ import {
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { expenses, ious, recentTransactions } from "@/lib/data"
 import {
   ChartContainer,
   ChartTooltip,
@@ -24,24 +23,10 @@ import {
 } from "@/components/ui/chart"
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-
-const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0)
-const totalLent = ious
-  .filter((iou) => iou.type === "lent")
-  .reduce((acc, iou) => acc + iou.amount, 0)
-const totalBorrowed = ious
-  .filter((iou) => iou.type === "borrowed")
-  .reduce((acc, iou) => acc + iou.amount, 0)
-
-const chartData = expenses.reduce((acc, expense) => {
-  const existing = acc.find((item) => item.category === expense.category);
-  if (existing) {
-    existing.amount += expense.amount;
-  } else {
-    acc.push({ category: expense.category, amount: expense.amount });
-  }
-  return acc;
-}, [] as { category: string; amount: number }[]);
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import type { Expense, Iou } from "@/lib/data";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
   amount: {
@@ -51,6 +36,39 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export default function DashboardPage() {
+  const { firestore, user } = useFirebase();
+
+  const expensesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/expenses`));
+  }, [firestore, user]);
+
+  const iousQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/ious`));
+  }, [firestore, user]);
+
+  const { data: expenses, isLoading: isLoadingExpenses } = useCollection<Expense>(expensesQuery);
+  const { data: ious, isLoading: isLoadingIous } = useCollection<Iou>(iousQuery);
+
+
+  const totalExpenses = expenses?.reduce((acc, expense) => acc + expense.amount, 0) ?? 0;
+  const totalLent = ious?.filter((iou) => iou.type === "lent").reduce((acc, iou) => acc + iou.amount, 0) ?? 0;
+  const totalBorrowed = ious?.filter((iou) => iou.type === "borrowed").reduce((acc, iou) => acc + iou.amount, 0) ?? 0;
+
+  const chartData = expenses?.reduce((acc, expense) => {
+    const existing = acc.find((item) => item.category === expense.category);
+    if (existing) {
+      existing.amount += expense.amount;
+    } else {
+      acc.push({ category: expense.category, amount: expense.amount });
+    }
+    return acc;
+  }, [] as { category: string; amount: number }[]) ?? [];
+
+  const recentTransactions = expenses?.slice(0, 5) ?? [];
+
+
   return (
     <>
       <Header title="Dashboard" breadcrumbs={[{ label: 'Dashboard' }]} />
@@ -64,7 +82,7 @@ export default function DashboardPage() {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">${totalExpenses.toFixed(2)}</div>
+              {isLoadingExpenses ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">${totalExpenses.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                 in the last 30 days
               </p>
@@ -78,9 +96,9 @@ export default function DashboardPage() {
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">+${totalLent.toFixed(2)}</div>
+              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">+${totalLent.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
-                {ious.filter(i => i.type === 'lent' && i.status === 'pending').length} pending repayments
+                {ious?.filter(i => i.type === 'lent' && i.status === 'pending').length} pending repayments
               </p>
             </CardContent>
           </Card>
@@ -90,9 +108,9 @@ export default function DashboardPage() {
               <CreditCard className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">-${totalBorrowed.toFixed(2)}</div>
+              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">-${totalBorrowed.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
-                 {ious.filter(i => i.type === 'borrowed' && i.status === 'pending').length} open debts
+                 {ious?.filter(i => i.type === 'borrowed' && i.status === 'pending').length} open debts
               </p>
             </CardContent>
           </Card>
@@ -102,7 +120,7 @@ export default function DashboardPage() {
               <Activity className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">${(totalLent - totalBorrowed).toFixed(2)}</div>
+               {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">${(totalLent - totalBorrowed).toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                 Your current IOU balance
               </p>
@@ -115,6 +133,7 @@ export default function DashboardPage() {
               <CardTitle className="font-headline">Overview</CardTitle>
             </CardHeader>
             <CardContent className="pl-2">
+              {isLoadingExpenses ? <div className="flex h-[300px] w-full items-center justify-center"><Skeleton className="h-full w-full" /></div> : (
               <ChartContainer config={chartConfig} className="h-[300px] w-full">
                 <BarChart accessibilityLayer data={chartData}>
                   <CartesianGrid vertical={false} />
@@ -132,6 +151,7 @@ export default function DashboardPage() {
                   <Bar dataKey="amount" fill="var(--color-amount)" radius={4} />
                 </BarChart>
               </ChartContainer>
+              )}
             </CardContent>
           </Card>
           <Card>
@@ -142,18 +162,29 @@ export default function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-8">
-              {recentTransactions.map((tx) => {
-                const placeholderImage = PlaceHolderImages.find(p => p.id === tx.avatar);
+              {isLoadingExpenses ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                    <div className="grid gap-1 w-full">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                    <Skeleton className="h-5 w-12 ml-auto" />
+                  </div>
+                ))
+              ) : recentTransactions.map((tx) => {
+                const placeholderImage = PlaceHolderImages.find(p => p.id === tx.id);
                 return (
-                  <div key={tx.email} className="flex items-center gap-4">
+                  <div key={tx.id} className="flex items-center gap-4">
                     <Avatar className="hidden h-9 w-9 sm:flex">
-                      <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${tx.avatar}/40/40`} alt="Avatar" />
-                      <AvatarFallback>{tx.name.charAt(0)}</AvatarFallback>
+                      <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${tx.id}/40/40`} alt="Avatar" />
+                      <AvatarFallback>{tx.description.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="grid gap-1">
-                      <p className="text-sm font-medium leading-none">{tx.name}</p>
+                      <p className="text-sm font-medium leading-none">{tx.description}</p>
                       <p className="text-sm text-muted-foreground">
-                        {tx.description}
+                        {tx.category}
                       </p>
                     </div>
                     <div className="ml-auto font-medium">+${tx.amount.toFixed(2)}</div>

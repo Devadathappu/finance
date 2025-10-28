@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,11 +38,23 @@ import {
 } from '@/components/ui/select';
 import { Download, PlusCircle } from 'lucide-react';
 import { Header } from '@/components/layout/header';
-import { expenses, expenseCategories } from '@/lib/data';
+import { expenseCategories } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, query, serverTimestamp } from 'firebase/firestore';
+import type { Expense } from '@/lib/data';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ExpensesPage() {
   const { toast } = useToast();
+  const { firestore, user } = useFirebase();
+
+  const expensesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/expenses`));
+  }, [firestore, user]);
+
+  const { data: expenses, isLoading } = useCollection<Expense>(expensesQuery);
 
   const handleGenerateReport = () => {
     toast({
@@ -49,6 +62,45 @@ export default function ExpensesPage() {
       description: 'Your expense report has been successfully downloaded.',
     });
   };
+  
+  const handleAddExpense = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!firestore || !user) return;
+
+    const formData = new FormData(event.currentTarget);
+    const description = formData.get('description') as string;
+    const amount = parseFloat(formData.get('amount') as string);
+    const category = formData.get('category') as string;
+
+    if (!description || !amount || !category) {
+      toast({
+        title: 'Error',
+        description: 'Please fill out all fields.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    const expensesCollection = collection(firestore, `/users/${user.uid}/expenses`);
+
+    addDocumentNonBlocking(expensesCollection, {
+      description,
+      amount,
+      category,
+      date: serverTimestamp(),
+      userId: user.uid,
+    });
+
+    toast({
+      title: 'Expense Added',
+      description: 'Your new expense has been logged.',
+    });
+    
+    // This is a bit of a hack to close the dialog
+    document.getElementById('close-dialog')?.click();
+    event.currentTarget.reset();
+  };
+
 
   return (
     <>
@@ -73,46 +125,49 @@ export default function ExpensesPage() {
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Add New Expense</DialogTitle>
-                  <DialogDescription>
-                    Log a new expense. Click save when you're done.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="description" className="text-right">
-                      Description
-                    </Label>
-                    <Input id="description" placeholder="e.g., Coffee with friends" className="col-span-3" />
+                <form onSubmit={handleAddExpense}>
+                  <DialogHeader>
+                    <DialogTitle className="font-headline">Add New Expense</DialogTitle>
+                    <DialogDescription>
+                      Log a new expense. Click save when you're done.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="description" className="text-right">
+                        Description
+                      </Label>
+                      <Input id="description" name="description" placeholder="e.g., Coffee with friends" className="col-span-3" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="amount" className="text-right">
+                        Amount
+                      </Label>
+                      <Input id="amount" name="amount" type="number" placeholder="25.50" className="col-span-3" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="category" className="text-right">
+                        Category
+                      </Label>
+                      <Select name="category">
+                        <SelectTrigger className="col-span-3">
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {expenseCategories.map((cat) => (
+                            <SelectItem key={cat} value={cat.toLowerCase()}>
+                              {cat}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="amount" className="text-right">
-                      Amount
-                    </Label>
-                    <Input id="amount" type="number" placeholder="25.50" className="col-span-3" />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="category" className="text-right">
-                      Category
-                    </Label>
-                    <Select>
-                      <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Select a category" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {expenseCategories.map((cat) => (
-                          <SelectItem key={cat} value={cat.toLowerCase()}>
-                            {cat}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button type="submit">Save Expense</Button>
-                </DialogFooter>
+                  <DialogFooter>
+                    <DialogClose id="close-dialog" />
+                    <Button type="submit">Save Expense</Button>
+                  </DialogFooter>
+                </form>
               </DialogContent>
             </Dialog>
           </>
@@ -137,11 +192,19 @@ export default function ExpensesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {expenses.map((expense) => (
+                {isLoading && Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                  </TableRow>
+                ))}
+                {expenses?.map((expense) => (
                   <TableRow key={expense.id}>
                     <TableCell className="font-medium">{expense.description}</TableCell>
                     <TableCell>{expense.category}</TableCell>
-                    <TableCell>{expense.date}</TableCell>
+                    <TableCell>{new Date(expense.date.seconds * 1000).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right">${expense.amount.toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
