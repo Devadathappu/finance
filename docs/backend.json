@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "Expense": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Expense",
+      "type": "object",
+      "description": "Represents an expense record.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the expense."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who created the expense. (Relationship: User 1:N Expense)"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the expense (e.g., 'Food', 'Transportation')."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the expense."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount of the expense."
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the expense.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "category",
+        "description",
+        "amount",
+        "date"
+      ]
+    },
+    "IOU": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "IOU",
+      "type": "object",
+      "description": "Represents a record of money lent or borrowed.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the IOU."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User involved in the IOU. (Relationship: User 1:N IOU)"
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Reference to the Contact involved in the IOU. (Relationship: Contact 1:N IOU)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount of money lent or borrowed."
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of IOU ('lent' or 'borrowed')."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Due date for repayment.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the IOU ('pending', 'paid', 'overdue')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "contactId",
+        "amount",
+        "type",
+        "dueDate",
+        "status"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "Contact": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Contact",
+      "type": "object",
+      "description": "Represents a contact of the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the contact."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User that owns this contact. (Relationship: User 1:N Contact)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the contact."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the contact.",
+          "format": "email"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Phone number of the contact."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. The 'userId' parameter is the unique identifier for the user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/expenses/{expenseId}",
+        "definition": {
+          "entityName": "Expense",
+          "schema": {
+            "$ref": "#/backend/entities/Expense"
+          },
+          "description": "Stores expense records for each user. The 'userId' parameter identifies the owner of the expense, and 'expenseId' is the unique identifier for the expense.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user (owner of the expense)."
+            },
+            {
+              "name": "expenseId",
+              "description": "The unique identifier for the expense."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/ious/{iouId}",
+        "definition": {
+          "entityName": "IOU",
+          "schema": {
+            "$ref": "#/backend/entities/IOU"
+          },
+          "description": "Stores IOU records for each user. The 'userId' parameter identifies the user involved in the IOU, and 'iouId' is the unique identifier for the IOU.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user (involved in the IOU)."
+            },
+            {
+              "name": "iouId",
+              "description": "The unique identifier for the IOU."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/contacts/{contactId}",
+        "definition": {
+          "entityName": "Contact",
+          "schema": {
+            "$ref": "#/backend/entities/Contact"
+          },
+          "description": "Stores contact information for each user. The 'userId' parameter identifies the owner of the contact, and 'contactId' is the unique identifier for the contact.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user (owner of the contact)."
+            },
+            {
+              "name": "contactId",
+              "description": "The unique identifier for the contact."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to securely store user expenses, IOUs, and contact information, ensuring data isolation and easy management. User-owned data (Expenses, Contacts, and IOUs) are stored within collections under the `/users/{userId}` path, ensuring that only the authenticated user can access their own data. This approach simplifies security rules, enabling straightforward authorization based on the `request.auth.uid`. This design achieves Authorization Independence because access control is inherently tied to the path and the authenticated user, avoiding the need for complex `get()` calls in security rules. The chosen structure efficiently supports the required QAPs. By segregating data into user-specific subcollections (e.g., `/users/{userId}/expenses`), it naturally enables secure `list` operations. Each user can only list expenses under their own user ID, preventing unauthorized access to other users' expenses. The use of path-based ownership eliminates the need for filtering based on data content, further simplifying security rules and optimizing query performance."
+  }
+}

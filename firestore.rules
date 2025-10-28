@@ -1,0 +1,138 @@
+/**
+ * @fileoverview Firestore Security Rules for Expense Tracker App
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user has complete
+ * control over their data, and no user can access another user's data.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, ensuring clear ownership.
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/expenses/{expenseId}: Stores expense records for the user.
+ * - /users/{userId}/ious/{iouId}: Stores IOU records for the user.
+ * - /users/{userId}/contacts/{contactId}: Stores contact information for the user.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed.
+ * - All write operations are validated against the authenticated user's ID.
+ *
+ * Authorization Independence:
+ * Access control is inherently tied to the Firestore path (user-based subcollections),
+ * avoiding the need for complex `get()` calls in security rules.  This is achieved
+ * by storing all user-specific data under the /users/{userId} collection.
+ *
+ * Secure List Operations:
+ * Path-based ownership enables secure `list` operations. Each user can only list
+ * documents under their own user ID, preventing unauthorized access to other users'
+ * data.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the request is made by a signed-in user.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the authenticated user ID matches the provided user ID.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the authenticated user is the owner of the existing document.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Rule for the /users/{userId} collection.
+     * @path /users/{userId}
+     * @allow (create) Signed-in user creates their own user document.
+     * @deny (create) User attempts to create a document with a different userId.
+     * @allow (get) Signed-in user retrieves their own user document.
+     * @deny (get) User attempts to retrieve another user's document.
+     * @allow (update) Signed-in user updates their own user document.
+     * @deny (update) User attempts to update another user's document.
+     * @allow (delete) Signed-in user deletes their own user document.
+     * @deny (delete) User attempts to delete another user's document.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == request.auth.uid;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rule for the /users/{userId}/expenses/{expenseId} collection.
+     * @path /users/{userId}/expenses/{expenseId}
+     * @allow (create) Signed-in user creates an expense under their own user ID.
+     * @deny (create) User attempts to create an expense under another user's ID.
+     * @allow (get) Signed-in user retrieves their own expense.
+     * @deny (get) User attempts to retrieve another user's expense.
+     * @allow (update) Signed-in user updates their own expense.
+     * @deny (update) User attempts to update another user's expense.
+     * @allow (delete) Signed-in user deletes their own expense.
+     * @deny (delete) User attempts to delete another user's expense.
+     * @principle Enforces document ownership and relational integrity for all operations.
+     */
+    match /users/{userId}/expenses/{expenseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rule for the /users/{userId}/ious/{iouId} collection.
+     * @path /users/{userId}/ious/{iouId}
+     * @allow (create) Signed-in user creates an IOU under their own user ID.
+     * @deny (create) User attempts to create an IOU under another user's ID.
+     * @allow (get) Signed-in user retrieves their own IOU.
+     * @deny (get) User attempts to retrieve another user's IOU.
+     * @allow (update) Signed-in user updates their own IOU.
+     * @deny (update) User attempts to update another user's IOU.
+     * @allow (delete) Signed-in user deletes their own IOU.
+     * @deny (delete) User attempts to delete another user's IOU.
+     * @principle Enforces document ownership and relational integrity for all operations.
+     */
+    match /users/{userId}/ious/{iouId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rule for the /users/{userId}/contacts/{contactId} collection.
+     * @path /users/{userId}/contacts/{contactId}
+     * @allow (create) Signed-in user creates a contact under their own user ID.
+     * @deny (create) User attempts to create a contact under another user's ID.
+     * @allow (get) Signed-in user retrieves their own contact.
+     * @deny (get) User attempts to retrieve another user's contact.
+     * @allow (update) Signed-in user updates their own contact.
+     * @deny (update) User attempts to update another user's contact.
+     * @allow (delete) Signed-in user deletes their own contact.
+     * @deny (delete) User attempts to delete another user's contact.
+     * @principle Enforces document ownership and relational integrity for all operations.
+     */
+    match /users/{userId}/contacts/{contactId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
