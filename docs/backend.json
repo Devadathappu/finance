@@ -55,9 +55,9 @@
           "type": "string",
           "description": "Reference to the User involved in the IOU. (Relationship: User 1:N IOU)"
         },
-        "contactId": {
+        "contactName": {
           "type": "string",
-          "description": "Reference to the Contact involved in the IOU. (Relationship: Contact 1:N IOU)"
+          "description": "Name of the person involved in the IOU."
         },
         "amount": {
           "type": "number",
@@ -80,7 +80,7 @@
       "required": [
         "id",
         "userId",
-        "contactId",
+        "contactName",
         "amount",
         "type",
         "dueDate",

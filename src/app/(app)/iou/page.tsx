@@ -15,10 +15,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirebase, useMemoFirebase, updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
-import { collection, query, doc, serverTimestamp } from 'firebase/firestore';
-import type { Iou, Contact } from '@/lib/data';
+import { collection, query, doc } from 'firebase/firestore';
+import type { Iou } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -47,7 +46,6 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 
 const IouCard = ({ iou }: { iou: Iou }) => {
-  const placeholderImage = PlaceHolderImages.find(p => p.id === iou.contactId);
   const { firestore, user } = useFirebase();
 
   const handleMarkAsPaid = () => {
@@ -60,7 +58,7 @@ const IouCard = ({ iou }: { iou: Iou }) => {
     <Card>
       <CardHeader className="flex flex-row items-center gap-4">
         <Avatar>
-          <AvatarImage data-ai-hint={placeholderImage?.imageHint || 'person portrait'} src={placeholderImage?.imageUrl || `https://picsum.photos/seed/${iou.contactId}/40/40`} />
+          <AvatarImage data-ai-hint="person portrait" src={`https://picsum.photos/seed/${iou.id}/40/40`} />
           <AvatarFallback>{iou.contactName.charAt(0)}</AvatarFallback>
         </Avatar>
         <div>
@@ -94,13 +92,7 @@ export default function IouPage() {
     return query(collection(firestore, `/users/${user.uid}/ious`));
   }, [firestore, user]);
   
-  const contactsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, `/users/${user.uid}/contacts`));
-  }, [firestore, user]);
-
   const { data: ious, isLoading } = useCollection<Iou>(iousQuery);
-  const { data: contacts, isLoading: isLoadingContacts } = useCollection<Contact>(contactsQuery);
 
   const lent = ious?.filter((iou) => iou.type === 'lent') ?? [];
   const borrowed = ious?.filter((iou) => iou.type === 'borrowed') ?? [];
@@ -110,11 +102,11 @@ export default function IouPage() {
     if (!firestore || !user || !dueDate) return;
 
     const formData = new FormData(event.currentTarget);
-    const contactId = formData.get('contact') as string;
+    const contactName = formData.get('name') as string;
     const amount = parseFloat(formData.get('amount') as string);
     const type = formData.get('type') as 'lent' | 'borrowed';
 
-    if (!contactId || !amount || !type) {
+    if (!contactName || !amount || !type) {
       toast({
         title: 'Error',
         description: 'Please fill out all fields.',
@@ -123,21 +115,10 @@ export default function IouPage() {
       return;
     }
     
-    const contact = contacts?.find(c => c.id === contactId);
-    if (!contact) {
-        toast({
-            title: 'Error',
-            description: 'Selected contact not found.',
-            variant: 'destructive',
-          });
-          return;
-    }
-
     const iousCollection = collection(firestore, `/users/${user.uid}/ious`);
 
     addDocumentNonBlocking(iousCollection, {
-      contactId,
-      contactName: contact.name,
+      contactName,
       amount,
       type,
       dueDate,
@@ -181,21 +162,10 @@ export default function IouPage() {
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="contact" className="text-right">
-                      Contact
+                    <Label htmlFor="name" className="text-right">
+                      Name
                     </Label>
-                    <Select name="contact" disabled={isLoadingContacts}>
-                      <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder={isLoadingContacts ? "Loading..." : "Select a contact"} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {contacts?.map((contact) => (
-                          <SelectItem key={contact.id} value={contact.id}>
-                            {contact.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Input id="name" name="name" placeholder="e.g., Jane Doe" className="col-span-3" />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="amount" className="text-right">

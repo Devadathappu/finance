@@ -23,7 +23,6 @@ export const expenseCategories = [
 export type Iou = {
   id: string;
   userId: string;
-  contactId: string;
   contactName: string;
   amount: number;
   dueDate: Timestamp;
