@@ -1,0 +1,163 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  DollarSign,
+  CreditCard,
+  Users,
+  Activity,
+} from "lucide-react"
+import { Header } from "@/components/layout/header"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { expenses, ious, recentTransactions } from "@/lib/data"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartConfig,
+} from "@/components/ui/chart"
+import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
+
+const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0)
+const totalLent = ious
+  .filter((iou) => iou.type === "lent")
+  .reduce((acc, iou) => acc + iou.amount, 0)
+const totalBorrowed = ious
+  .filter((iou) => iou.type === "borrowed")
+  .reduce((acc, iou) => acc + iou.amount, 0)
+
+const chartData = expenses.reduce((acc, expense) => {
+  const existing = acc.find((item) => item.category === expense.category);
+  if (existing) {
+    existing.amount += expense.amount;
+  } else {
+    acc.push({ category: expense.category, amount: expense.amount });
+  }
+  return acc;
+}, [] as { category: string; amount: number }[]);
+
+const chartConfig = {
+  amount: {
+    label: "Amount",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig
+
+export default function DashboardPage() {
+  return (
+    <>
+      <Header title="Dashboard" breadcrumbs={[{ label: 'Dashboard' }]} />
+      <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+        <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Expenses
+              </CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">${totalExpenses.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground">
+                in the last 30 days
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Money Lent
+              </CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">+${totalLent.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground">
+                {ious.filter(i => i.type === 'lent' && i.status === 'pending').length} pending repayments
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Money Borrowed</CardTitle>
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">-${totalBorrowed.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground">
+                 {ious.filter(i => i.type === 'borrowed' && i.status === 'pending').length} open debts
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Net Position</CardTitle>
+              <Activity className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">${(totalLent - totalBorrowed).toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground">
+                Your current IOU balance
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+          <Card className="xl:col-span-2">
+            <CardHeader>
+              <CardTitle className="font-headline">Overview</CardTitle>
+            </CardHeader>
+            <CardContent className="pl-2">
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                <BarChart accessibilityLayer data={chartData}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis
+                    dataKey="category"
+                    tickLine={false}
+                    tickMargin={10}
+                    axisLine={false}
+                    tickFormatter={(value) => value.slice(0, 3)}
+                  />
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent indicator="dot" />}
+                  />
+                  <Bar dataKey="amount" fill="var(--color-amount)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline">Recent Transactions</CardTitle>
+              <CardDescription>
+                Your most recent expenses this month.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-8">
+              {recentTransactions.map((tx) => (
+                <div key={tx.email} className="flex items-center gap-4">
+                  <Avatar className="hidden h-9 w-9 sm:flex">
+                    <AvatarImage data-ai-hint="person portrait" src={`https://picsum.photos/seed/${tx.avatar}/40/40`} alt="Avatar" />
+                    <AvatarFallback>{tx.name.charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <div className="grid gap-1">
+                    <p className="text-sm font-medium leading-none">{tx.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {tx.description}
+                    </p>
+                  </div>
+                  <div className="ml-auto font-medium">+${tx.amount.toFixed(2)}</div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    </>
+  )
+}
