@@ -173,7 +173,7 @@ export default function RecommendationsPage() {
                      <CardTitle className="font-headline">Potential Monthly Savings</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-4xl font-bold text-green-600">₹{result.savingsPotential.toFixed(2)}</p>
+                    <p className="text-4xl font-bold text-accent">₹{result.savingsPotential.toFixed(2)}</p>
                     <p className="text-sm text-muted-foreground">If all recommendations are followed.</p>
                   </CardContent>
                 </Card>

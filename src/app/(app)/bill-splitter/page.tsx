@@ -128,7 +128,7 @@ export default function BillSplitterPage() {
                             <User className="h-4 w-4 text-muted-foreground" />
                             <span className="font-medium">{person}</span>
                           </div>
-                          <span className={`font-semibold ${amount >= 0 ? 'text-destructive' : 'text-green-600'}`}>
+                          <span className={`font-semibold ${amount >= 0 ? 'text-destructive' : 'text-accent'}`}>
                             {amount >= 0 ? `Owes ₹${amount.toFixed(2)}` : `Is Owed ₹${(-amount).toFixed(2)}`}
                           </span>
                         </li>

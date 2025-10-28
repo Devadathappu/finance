@@ -40,7 +40,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useCollection, useDoc, useFirebase, useMemoFirebase, setDocumentNonBlocking } from "@/firebase";
-import { collection, query, doc } from "firebase/firestore";
+import { collection, query, doc, runTransaction } from "firebase/firestore";
 import type { Expense, Iou, UserProfile } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
 import React from "react";
@@ -93,9 +93,11 @@ export default function DashboardPage() {
 
   const recentTransactions = expenses?.slice(0, 5) ?? [];
 
-  const handleUpdateBalance = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleUpdateBalance = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!userProfileDoc) return;
+    if (!firestore || !user) return;
+    
+    const userProfileDocRef = doc(firestore, `/users/${user.uid}`);
 
     const formData = new FormData(event.currentTarget);
     const newBalance = parseFloat(formData.get('balance') as string);
@@ -108,17 +110,36 @@ export default function DashboardPage() {
       });
       return;
     }
+    
+    try {
+        await runTransaction(firestore, async (transaction) => {
+            const userProfileDoc = await transaction.get(userProfileDocRef);
+            if (userProfileDoc.exists()) {
+                transaction.update(userProfileDocRef, { balance: newBalance });
+            } else {
+                transaction.set(userProfileDocRef, {
+                    balance: newBalance,
+                    email: user.email,
+                    name: user.displayName || 'Anonymous',
+                    id: user.uid,
+                });
+            }
+        });
+        toast({
+          title: 'Balance Updated',
+          description: 'Your wallet balance has been successfully updated.',
+        });
 
-    setDocumentNonBlocking(userProfileDoc, { 
-      balance: newBalance,
-      email: user?.email,
-      name: user?.displayName || 'Anonymous',
-    }, { merge: true });
+    } catch (e) {
+        console.error("Transaction failed: ", e);
+        toast({
+            title: 'Error updating balance',
+            description: 'Could not update your balance. Please try again.',
+            variant: 'destructive',
+        });
+    }
 
-    toast({
-      title: 'Balance Updated',
-      description: 'Your wallet balance has been successfully updated.',
-    });
+
     document.getElementById('close-balance-dialog')?.click();
   };
 
@@ -161,7 +182,9 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <DialogFooter>
-                    <DialogClose id="close-balance-dialog" />
+                    <DialogClose asChild>
+                      <Button type="button" variant="ghost" id="close-balance-dialog">Cancel</Button>
+                    </DialogClose>
                     <Button type="submit">Save Balance</Button>
                   </DialogFooter>
                 </form>
@@ -230,7 +253,7 @@ export default function DashboardPage() {
                   />
                   <ChartTooltip
                     cursor={false}
-                    content={<ChartTooltipContent indicator="dot" />}
+                    content={<ChartTooltipContent indicator="dot" formatter={(value) => `₹${Number(value).toFixed(2)}`} />}
                   />
                   <Bar dataKey="amount" fill="var(--color-amount)" radius={4} />
                 </BarChart>

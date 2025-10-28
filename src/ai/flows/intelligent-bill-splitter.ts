@@ -48,7 +48,7 @@ Determine how much each person owes or is owed. The output should be a JSON obje
 
 Also provide a brief summary of how the bill was split and why.
 
-Ensure that the amounts are in Indian Rupees (₹). Please round each number to the nearest cent. Note that the amounts can be negative if someone is owed money.
+Ensure that the amounts are in Indian Rupees (₹). Please round each number to two decimal places. Note that the amounts can be negative if someone is owed money.
 
 Example Output:
 {

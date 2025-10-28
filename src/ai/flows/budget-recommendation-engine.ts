@@ -74,7 +74,7 @@ const prompt = ai.definePrompt({
   Format your output as a JSON object with the following keys:
   - summary: A 2-3 sentence summary of your analysis and key recommendations.
   - recommendations: A list of specific, actionable recommendations for adjusting the budget to meet the savings goal. 
-  - savingsPotential: The estimated amount the user could save per month if they follow the recommendations.
+  - savingsPotential: The estimated amount the user could save per month if they follow the recommendations. All currency values in the output must be in Indian Rupees (₹).
   `,
 });
 
