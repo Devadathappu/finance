@@ -91,24 +91,24 @@ export default function RecommendationsPage() {
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="income">Monthly Income ($)</Label>
+                  <Label htmlFor="income">Monthly Income (₹)</Label>
                   <Input
                     id="income"
                     type="number"
-                    placeholder="e.g., 5000"
+                    placeholder="e.g., 50000"
                     value={income}
                     onChange={(e) => setIncome(e.target.value)}
                     disabled={isPending}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="savings-goal">Monthly Savings Goal ($)</Label>
+                  <Label htmlFor="savings-goal">Monthly Savings Goal (₹)</Label>
                   <Input
                     id="savings-goal"
                     type="number"
-                    placeholder="e.g., 1000"
+                    placeholder="e.g., 10000"
                     value={savingsGoal}
-                    onChange={(e) => setSavingsGoal(e.target..value)}
+                    onChange={(e) => setSavingsGoal(e.target.value)}
                     disabled={isPending}
                   />
                 </div>
@@ -166,7 +166,7 @@ export default function RecommendationsPage() {
                      <CardTitle className="font-headline">Potential Monthly Savings</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-4xl font-bold text-green-600">${result.savingsPotential.toFixed(2)}</p>
+                    <p className="text-4xl font-bold text-green-600">₹{result.savingsPotential.toFixed(2)}</p>
                     <p className="text-sm text-muted-foreground">If all recommendations are followed.</p>
                   </CardContent>
                 </Card>

@@ -36,12 +36,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Download, PlusCircle } from 'lucide-react';
+import { Download, PlusCircle, Trash2 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { expenseCategories } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, query, serverTimestamp } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, query, serverTimestamp, doc } from 'firebase/firestore';
 import type { Expense } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -99,6 +99,16 @@ export default function ExpensesPage() {
     // This is a bit of a hack to close the dialog
     document.getElementById('close-dialog')?.click();
     event.currentTarget.reset();
+  };
+
+  const handleDeleteExpense = (expenseId: string) => {
+    if (!firestore || !user) return;
+    const expenseDocRef = doc(firestore, `/users/${user.uid}/expenses`, expenseId);
+    deleteDocumentNonBlocking(expenseDocRef);
+    toast({
+      title: 'Expense Deleted',
+      description: 'The expense has been removed.',
+    });
   };
 
 
@@ -189,6 +199,7 @@ export default function ExpensesPage() {
                   <TableHead>Category</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -198,6 +209,7 @@ export default function ExpensesPage() {
                     <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-20" /></TableCell>
                     <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                   </TableRow>
                 ))}
                 {expenses?.map((expense) => (
@@ -205,7 +217,12 @@ export default function ExpensesPage() {
                     <TableCell className="font-medium">{expense.description}</TableCell>
                     <TableCell>{expense.category}</TableCell>
                     <TableCell>{new Date(expense.date.seconds * 1000).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">${expense.amount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">₹{expense.amount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(expense.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

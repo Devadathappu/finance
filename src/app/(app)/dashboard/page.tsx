@@ -24,7 +24,7 @@ import {
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where } from "firebase/firestore";
+import { collection, query } from "firebase/firestore";
 import type { Expense, Iou } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -82,7 +82,7 @@ export default function DashboardPage() {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              {isLoadingExpenses ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">${totalExpenses.toFixed(2)}</div>}
+              {isLoadingExpenses ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">₹{totalExpenses.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                 in the last 30 days
               </p>
@@ -96,7 +96,7 @@ export default function DashboardPage() {
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">+${totalLent.toFixed(2)}</div>}
+              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">+₹{totalLent.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                 {ious?.filter(i => i.type === 'lent' && i.status === 'pending').length} pending repayments
               </p>
@@ -108,7 +108,7 @@ export default function DashboardPage() {
               <CreditCard className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">-${totalBorrowed.toFixed(2)}</div>}
+              {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">-₹{totalBorrowed.toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                  {ious?.filter(i => i.type === 'borrowed' && i.status === 'pending').length} open debts
               </p>
@@ -120,7 +120,7 @@ export default function DashboardPage() {
               <Activity className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-               {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">${(totalLent - totalBorrowed).toFixed(2)}</div>}
+               {isLoadingIous ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">₹{(totalLent - totalBorrowed).toFixed(2)}</div>}
               <p className="text-xs text-muted-foreground">
                 Your current IOU balance
               </p>
@@ -187,7 +187,7 @@ export default function DashboardPage() {
                         {tx.category}
                       </p>
                     </div>
-                    <div className="ml-auto font-medium">+${tx.amount.toFixed(2)}</div>
+                    <div className="ml-auto font-medium">+₹{tx.amount.toFixed(2)}</div>
                   </div>
                 )
               })}

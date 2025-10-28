@@ -83,7 +83,7 @@ export default function BillSplitterPage() {
                   <Label htmlFor="bill-description">Bill Description</Label>
                   <Textarea
                     id="bill-description"
-                    placeholder="e.g., Dinner at The Grand Restaurant. Total was $150. Alice paid for everyone. Bob had the steak ($30) and I had the pasta ($20)..."
+                    placeholder="e.g., Dinner at The Grand Restaurant. Total was ₹1500. Alice paid for everyone. Bob had the steak (₹300) and I had the pasta (₹200)..."
                     className="min-h-[150px]"
                     value={billDescription}
                     onChange={(e) => setBillDescription(e.target.value)}
@@ -129,7 +129,7 @@ export default function BillSplitterPage() {
                             <span className="font-medium">{person}</span>
                           </div>
                           <span className={`font-semibold ${amount > 0 ? 'text-destructive' : 'text-green-600'}`}>
-                            {amount > 0 ? `Owes $${amount.toFixed(2)}` : `Is Owed $${(-amount).toFixed(2)}`}
+                            {amount > 0 ? `Owes ₹${amount.toFixed(2)}` : `Is Owed ₹${(-amount).toFixed(2)}`}
                           </span>
                         </li>
                       ))}
