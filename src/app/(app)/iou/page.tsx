@@ -297,6 +297,7 @@ export default function IouPage() {
                               "col-span-3 justify-start text-left font-normal",
                               !dueDate && "text-muted-foreground"
                             )}
+                            required
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             {dueDate ? format(dueDate, "PPP") : <span>Pick a date</span>}
