@@ -10,6 +10,7 @@ import {
   Calculator,
   Sparkles,
   Settings,
+  Users,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -38,6 +39,11 @@ const menuItems = [
     href: '/iou',
     label: 'IOUs',
     icon: ArrowLeftRight,
+  },
+  {
+    href: '/contacts',
+    label: 'Contacts',
+    icon: Users,
   },
   {
     href: '/bill-splitter',
@@ -104,5 +110,3 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
-
-    

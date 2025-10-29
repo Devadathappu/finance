@@ -15,9 +15,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { useCollection, useFirebase, useMemoFirebase, updateDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, query, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
-import type { Iou } from '@/lib/data';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, doc, runTransaction, where, getDocs, setDoc } from 'firebase/firestore';
+import type { Iou, Contact } from '@/lib/data';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -105,9 +105,12 @@ const IouCard = ({ iou }: { iou: Iou }) => {
         <div className="text-3xl font-bold">
           ₹{iou.amount.toFixed(2)}
         </div>
+        <p className="text-sm text-muted-foreground">
+          {iou.type === 'lent' ? `Owed to you` : `You owe`}
+        </p>
       </CardContent>
       <CardFooter className="flex justify-between">
-        <Badge variant={iou.status === 'paid' ? 'secondary' : 'default'} className={cn(iou.status === 'pending' && 'bg-accent text-accent-foreground')}>
+        <Badge variant={iou.status === 'paid' ? 'secondary' : 'default'} className={cn(iou.status === 'pending' && 'bg-accent text-accent-foreground', iou.status === 'overdue' && 'bg-destructive text-destructive-foreground' )}>
           {iou.status}
         </Badge>
         {iou.status === 'pending' && <Button size="sm" onClick={handleMarkAsPaid}>Mark as Paid</Button>}
@@ -124,24 +127,33 @@ export default function IouPage() {
 
   const iousQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `/users/${user.uid}/ious`));
+    return query(collection(firestore, `/users/${user.uid}/ious`), where("status", "in", ["pending", "overdue"]));
   }, [firestore, user]);
   
-  const { data: ious, isLoading } = useCollection<Iou>(iousQuery);
+  const { data: ious, isLoading: isLoadingIous } = useCollection<Iou>(iousQuery);
+
+  const contactsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `/users/${user.uid}/contacts`));
+  }, [firestore, user]);
+
+  const { data: contacts, isLoading: isLoadingContacts } = useCollection<Contact>(contactsQuery);
 
   const lent = ious?.filter((iou) => iou.type === 'lent') ?? [];
   const borrowed = ious?.filter((iou) => iou.type === 'borrowed') ?? [];
   
-  const handleAddIou = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleAddIou = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!firestore || !user || !dueDate) return;
 
     const formData = new FormData(event.currentTarget);
-    const contactName = formData.get('name') as string;
-    const amount = parseFloat(formData.get('amount') as string);
-    const type = formData.get('type') as 'lent' | 'borrowed';
+    const contactId = formData.get('contactId') as string;
+    const newAmount = parseFloat(formData.get('amount') as string);
+    const transactionType = formData.get('type') as 'lent' | 'borrowed'; // 'lent' or 'borrowed'
 
-    if (!contactName || isNaN(amount) || !type) {
+    const contact = contacts?.find(c => c.id === contactId);
+
+    if (!contact || isNaN(newAmount) || !transactionType) {
       toast({
         title: 'Error',
         description: 'Please fill out all fields correctly.',
@@ -149,29 +161,68 @@ export default function IouPage() {
       });
       return;
     }
-    
-    const iousCollection = collection(firestore, `/users/${user.uid}/ious`);
-    const newIouRef = doc(iousCollection);
 
-    addDocumentNonBlocking(iousCollection, {
-      id: newIouRef.id,
-      contactName,
-      amount,
-      type,
-      dueDate,
-      status: 'pending',
-      userId: user.uid,
-    });
+    try {
+        await runTransaction(firestore, async (transaction) => {
+            const iousCollection = collection(firestore, `users/${user.uid}/ious`);
+            const existingIouQuery = query(iousCollection, where("contactName", "==", contact.name), where("status", "==", "pending"));
+            const existingIouSnapshot = await getDocs(existingIouQuery);
+            const existingIou = existingIouSnapshot.docs.length > 0 ? { id: existingIouSnapshot.docs[0].id, ...existingIouSnapshot.docs[0].data() } as Iou : null;
 
-    toast({
-      title: 'IOU Added',
-      description: 'Your new IOU has been logged.',
-    });
-    
+            let finalAmount = 0;
+            let finalType: 'lent' | 'borrowed' = 'lent';
+
+            if (existingIou) {
+                // Update existing IOU
+                const currentOwedByMe = existingIou.type === 'borrowed' ? existingIou.amount : -existingIou.amount;
+                const transactionChange = transactionType === 'borrowed' ? newAmount : -newAmount;
+                const finalBalance = currentOwedByMe + transactionChange;
+                
+                finalAmount = Math.abs(finalBalance);
+                finalType = finalBalance > 0 ? 'borrowed' : 'lent';
+
+                if (finalAmount < 0.01) {
+                    transaction.update(doc(firestore, iousCollection.path, existingIou.id), { status: 'paid', amount: 0 });
+                } else {
+                    transaction.update(doc(firestore, iousCollection.path, existingIou.id), {
+                        amount: finalAmount,
+                        type: finalType,
+                        dueDate: dueDate,
+                        status: 'pending'
+                    });
+                }
+            } else {
+                // Create new IOU
+                const newIouRef = doc(iousCollection);
+                transaction.set(newIouRef, {
+                    id: newIouRef.id,
+                    contactName: contact.name,
+                    amount: newAmount,
+                    type: transactionType,
+                    dueDate,
+                    status: 'pending',
+                    userId: user.uid,
+                });
+            }
+        });
+        toast({
+            title: 'IOU Recorded',
+            description: 'Your IOU with ' + contact.name + ' has been updated.',
+        });
+
+    } catch (error) {
+        console.error("Failed to update IOU:", error);
+        toast({
+            title: 'Error',
+            description: 'Could not update the IOU.',
+            variant: 'destructive',
+        });
+    }
+
     document.getElementById('close-iou-dialog')?.click();
     event.currentTarget.reset();
     setDueDate(undefined);
-  };
+};
 
 
   return (
@@ -182,7 +233,7 @@ export default function IouPage() {
         actions={
           <Dialog>
             <DialogTrigger asChild>
-              <Button size="sm" className="h-8 gap-1">
+              <Button size="sm" className="h-8 gap-1" disabled={isLoadingContacts}>
                 <PlusCircle className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                   Add IOU
@@ -192,17 +243,27 @@ export default function IouPage() {
             <DialogContent className="sm:max-w-[425px]">
               <form onSubmit={handleAddIou}>
                 <DialogHeader>
-                  <DialogTitle className="font-headline">Add New IOU</DialogTitle>
+                  <DialogTitle className="font-headline">Add IOU Transaction</DialogTitle>
                   <DialogDescription>
-                    Log a new IOU for money lent or borrowed.
+                    Log a new transaction. It will update any existing balance with the contact.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right">
-                      Name
+                    <Label htmlFor="contactId" className="text-right">
+                      Contact
                     </Label>
-                    <Input id="name" name="name" placeholder="e.g., Jane Doe" className="col-span-3" />
+                    <Select name="contactId">
+                      <SelectTrigger className="col-span-3">
+                        <SelectValue placeholder="Select a contact" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {contacts?.map(contact => (
+                            <SelectItem key={contact.id} value={contact.id}>{contact.name}</SelectItem>
+                        ))}
+                         {contacts?.length === 0 && <p className="p-4 text-sm text-muted-foreground">No contacts found. Please add one on the Contacts page.</p>}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="amount" className="text-right">
@@ -212,15 +273,15 @@ export default function IouPage() {
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="type" className="text-right">
-                      Type
+                      Transaction
                     </Label>
                     <Select name="type">
                       <SelectTrigger className="col-span-3">
-                        <SelectValue placeholder="Select a type" />
+                        <SelectValue placeholder="Select transaction type" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="lent">I Lent</SelectItem>
-                        <SelectItem value="borrowed">I Borrowed</SelectItem>
+                        <SelectItem value="lent">You Lent Money</SelectItem>
+                        <SelectItem value="borrowed">You Borrowed Money</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -253,8 +314,10 @@ export default function IouPage() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <DialogClose id="close-iou-dialog" />
-                  <Button type="submit">Save IOU</Button>
+                    <DialogClose asChild>
+                      <Button type="button" variant="ghost" id="close-iou-dialog">Cancel</Button>
+                    </DialogClose>
+                  <Button type="submit">Save Transaction</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -268,7 +331,7 @@ export default function IouPage() {
             <TabsTrigger value="borrowed">Money Borrowed</TabsTrigger>
           </TabsList>
           <TabsContent value="lent">
-            {isLoading ? (
+            {(isLoadingIous || isLoadingContacts) ? (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-56" />)}
               </div>
@@ -279,10 +342,10 @@ export default function IouPage() {
               ))}
             </div>
             )}
-             {lent.length === 0 && !isLoading && <p className="text-muted-foreground text-center mt-8">You haven't lent money to anyone.</p>}
+             {lent.length === 0 && !isLoadingIous && <p className="text-muted-foreground text-center mt-8">You haven't lent money to anyone.</p>}
           </TabsContent>
           <TabsContent value="borrowed">
-            {isLoading ? (
+            {(isLoadingIous || isLoadingContacts) ? (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-4">
                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-56" />)}
               </div>
@@ -293,7 +356,7 @@ export default function IouPage() {
               ))}
             </div>
             )}
-            {borrowed.length === 0 && !isLoading && <p className="text-muted-foreground text-center mt-8">You don't owe money to anyone.</p>}
+            {borrowed.length === 0 && !isLoadingIous && <p className="text-muted-foreground text-center mt-8">You don't owe money to anyone.</p>}
           </TabsContent>
         </Tabs>
       </main>
